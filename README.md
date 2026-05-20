@@ -15,24 +15,69 @@ The app is built with [Streamlit](https://streamlit.io/) and PyTorch.
 
 ## Quickstart
 
+The project runs on macOS, Linux, and Windows with the same Python source.
+Only the venv activation command differs.
+
+### 1. Create and activate a virtual environment
+
+**macOS / Linux (bash, zsh):**
+
 ```bash
-# 1. Create a virtual env (recommended)
 python3 -m venv .venv
 source .venv/bin/activate
+```
 
-# 2. Install dependencies
+**Windows (PowerShell):**
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+If PowerShell blocks the activation script, run
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and retry.
+
+**Windows (cmd.exe):**
+
+```bat
+py -3 -m venv .venv
+.venv\Scripts\activate.bat
+```
+
+### 2. Install dependencies
+
+```bash
 pip install -r requirements.txt
+```
 
-# 3. (Optional but recommended) Pre-train a baseline naive model so the
-#    FGSM Demo tab works without waiting. The first run downloads MNIST.
+`requirements.txt` pulls CPU builds of `torch` / `torchvision` from PyPI,
+which work on Windows, Linux, and macOS. If you want a specific CUDA build
+of PyTorch instead, install it from the official PyTorch index *first* and
+then run the line above:
+
+```bash
+pip install --index-url https://download.pytorch.org/whl/cu121 torch torchvision
+pip install -r requirements.txt
+```
+
+### 3. (Optional) Pre-train a naive baseline
+
+```bash
 python train.py --mode naive --epochs 3 --out models/naive.pt
+```
 
-# 4. Launch the app
+The first run downloads MNIST into `./data/` (override with the
+`MNIST_ROOT` environment variable). If you skip this step the Streamlit
+app will offer to train a quick 1-epoch baseline from the **FGSM Attack
+Demo** tab.
+
+### 4. Launch the app
+
+```bash
 streamlit run app.py
 ```
 
-If you skip step 3, the app will offer to train a quick naive model on the
-**FGSM Attack Demo** tab the first time you open it.
+Then open the URL Streamlit prints (typically <http://localhost:8501>).
 
 ---
 
@@ -73,3 +118,19 @@ If you skip step 3, the app will offer to train a quick naive model on the
   adversarial halves of the batch before a single optimizer step. This matches
   the "training with an adversarial objective" recipe in §5 of the paper.
 * The MLP is intentionally small so everything runs on CPU in seconds.
+
+## Platform notes
+
+* All file paths use `pathlib.Path`, so forward/backslash differences are
+  handled transparently. Checkpoints land in `./models/`, the MNIST cache
+  in `./data/`.
+* `DataLoader` is created with `num_workers=0` by default. This keeps the
+  app working on Windows without needing the
+  `if __name__ == "__main__":` multiprocessing guard. If you bump
+  `num_workers` and run on Windows, only do it from the CLI entry point
+  in `train.py` (which already has the guard), not from the Streamlit app.
+* On macOS, `data.py` reroutes Python's default SSL context through the
+  `certifi` CA bundle, because fresh python.org installs ship without
+  root certificates and the MNIST download otherwise fails with
+  `CERTIFICATE_VERIFY_FAILED`. On Linux and Windows this is a no-op and
+  the system trust store is used as usual.
